@@ -111,13 +111,16 @@ def _handle_access_denied(username):
 
 def _build_list_options(user_instance, user_lists, username):
     """Build unified films, watchlist, and user list options dictionary"""
+    canonical_user = (
+        getattr(user_instance, "username", None) or username.strip("/").lower()
+    )
     is_hq_user = getattr(user_instance, "badge", None) == "HQ"
     options = {}
 
     films_count = getattr(user_instance, "films_count", None)
     if films_count is not None and films_count > 0:
         options[f"Films ({films_count} movies)"] = (
-            f"https://letterboxd.com/{username}/films/"
+            f"https://letterboxd.com/{canonical_user}/films/"
         )
 
     if (
@@ -126,7 +129,7 @@ def _build_list_options(user_instance, user_lists, username):
         and user_instance.watchlist_length > 0
     ):
         options[f"Watchlist ({user_instance.watchlist_length} movies)"] = (
-            f"https://letterboxd.com/{username}/watchlist/"
+            f"https://letterboxd.com/{canonical_user}/watchlist/"
         )
 
     if user_lists and "lists" in user_lists and user_lists["lists"]:
@@ -183,34 +186,35 @@ def _inject_collection_accents(has_films: bool, has_watchlist: bool):
 
 def _load_or_cache_user(username: str):
     """Fetch user profile and list options once per session per username."""
+    norm_user = username.strip("/").lower()
     cache = st.session_state.get("user_cache")
-    if cache and cache.get("username") == username:
-        logger.info("[CACHE:HIT] user_cache username=%s", username)
+    if cache and cache.get("username") == norm_user:
+        logger.info("[CACHE:HIT] user_cache username=%s", norm_user)
         return cache["user"], cache["is_hq"], cache["options"]
 
-    logger.info("[CACHE:MISS] user_cache username=%s", username)
+    logger.info("[CACHE:MISS] user_cache username=%s", norm_user)
     with (
-        log_step("USER_PROFILE", username=username),
-        st.spinner(f"Loading profile for {username}..."),
+        log_step("USER_PROFILE", username=norm_user),
+        st.spinner(f"Loading profile for {norm_user}..."),
     ):
-        user_instance = User(username)
+        user_instance = User(norm_user)
 
     total_lists = user_instance.stats.get("lists") if user_instance.stats else None
     with (
-        log_step("USER_LISTS", username=username, expected_total=total_lists),
+        log_step("USER_LISTS", username=norm_user, expected_total=total_lists),
         ProgressTracker(
             desc="Loading user lists...", total=total_lists, unit="lists"
         ) as tracker,
     ):
         user_lists = user_instance.get_lists(on_progress=tracker.update)
 
-    with log_step("BUILD_OPTIONS", username=username):
+    with log_step("BUILD_OPTIONS", username=norm_user):
         is_hq_user, list_options = _build_list_options(
-            user_instance, user_lists, username
+            user_instance, user_lists, norm_user
         )
 
     st.session_state["user_cache"] = {
-        "username": username,
+        "username": norm_user,
         "user": user_instance,
         "is_hq": is_hq_user,
         "options": list_options,

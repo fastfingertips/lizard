@@ -45,13 +45,16 @@ class Input:
 
         st.query_params.clear()
 
-        self.data = input_data.strip() if input_data else ""
+        raw_data = input_data.strip() if input_data else ""
+        self.data = raw_data.strip(" \t\r\n[]()<>\"'")
         self.type = input_type
         self.length = len(self.data)
 
         self.is_empty = not self.data
         clean_input = self.data.strip("/")
         self.is_username = bool(re.match(r"^[A-Za-z0-9_]+$", clean_input))
+        if self.is_username:
+            self.data = clean_input
         self.is_url = bool(not self.is_username and is_url(self.data))
 
     @staticmethod
@@ -84,8 +87,8 @@ class Input:
         """
 
         def clean_slashes(data):
-            """Remove leading and trailing slashes"""
-            data = data.strip("/")
+            """Remove leading and trailing slashes and stray brackets"""
+            data = data.strip(" \t\r\n/[]()<>\"'")
             if len(data) <= 2:
                 st.error("Data is too short.")
                 return None
@@ -167,11 +170,12 @@ class Input:
     @staticmethod
     def parse_letterboxd_url(url: str) -> dict:
         """Parse Letterboxd URL and extract components"""
+        url = url.strip(" \t\r\n[]()<>\"'")
         if is_short_url(url):
             url = resolve_short_url(url)
         url = url.split("?", 1)[0].split("#", 1)[0]
         url = re.sub(r"/page/\d+/?", "/", url)
-        url = url.rstrip("/") + "/"
+        url = url.rstrip("/ \t\r\n[]()<>\"'") + "/"
 
         sort_match = re.search(r"/by/([^/?#]+)/?", url)
         sort_by = normalize_sort_by(sort_match.group(1)) if sort_match else None
