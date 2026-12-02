@@ -95,6 +95,17 @@ class WatchList(Watchlist):
             )
         return self._movies
 
+    def jsonify(self) -> dict:
+        """Serialize watchlist metadata for UI display."""
+        return {
+            "username": self.username,
+            "url": self.url,
+            "count": self.count,
+            "last_page": self.last_page,
+            "filters": self.filters or None,
+            "sort_by": self.sort_by,
+        }
+
     @property
     def movies(self) -> list:
         """Get watchlist movies formatted for dataframe display."""
