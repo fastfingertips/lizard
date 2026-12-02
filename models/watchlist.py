@@ -50,6 +50,8 @@ class WatchList(Watchlist):
 
         cached_len = getattr(target, "watchlist_length", None)
         if cached_len is not None:
+            if not self.filters and not self.sort_by:
+                self._initial_dom = getattr(target, "_initial_watchlist_dom", None)
             self.count = cached_len
             self.last_page = self.get_last_page()
         else:

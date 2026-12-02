@@ -8,23 +8,11 @@ from collections.abc import Callable
 from fastfingertips.url_utils import extract_path_segment
 from letterboxdpy.constants.project import DOMAIN
 from letterboxdpy.core.exceptions import AccessDeniedError, ResourceNotFoundError
-from letterboxdpy.core.scraper import Scraper, parse_url
+from letterboxdpy.core.scraper import parse_url
 from letterboxdpy.utils.lists_extractor import ListsExtractor
 from letterboxdpy.utils.utils_parser import get_list_last_page
 
 from models.paginator import fetch_dom_with_retry, pace_request
-
-# Clean up HTTP/2 protocol violation and set modern browser navigation headers
-Scraper.headers.pop("connection", None)
-Scraper.headers.update(
-    {
-        "sec-fetch-dest": "document",
-        "sec-fetch-mode": "navigate",
-        "sec-fetch-site": "same-origin",
-        "sec-fetch-user": "?1",
-        "upgrade-insecure-requests": "1",
-    }
-)
 
 
 class User:
@@ -36,6 +24,7 @@ class User:
         if not re.match(r"^[A-Za-z0-9_]+$", self.username):
             raise ResourceNotFoundError(self.url)
         self._initial_lists_dom = None
+        self._initial_watchlist_dom = None
         self.lists_partial = False
         self.lists_fetched_count = 0
         self.lists_expected_pages = 1
@@ -94,6 +83,7 @@ class User:
 
         with contextlib.suppress(Exception):
             wl_dom = fetch_dom_with_retry(f"{DOMAIN}/{self.username}/watchlist/")
+            self._initial_watchlist_dom = wl_dom
             count_span = (
                 wl_dom.find("span", class_="js-watchlist-count") if wl_dom else None
             )

@@ -8,18 +8,78 @@ and real-time progress callback hooks.
 import time
 from collections.abc import Callable
 
+from curl_cffi import requests as cf_requests
 from letterboxdpy.core.exceptions import (
     AccessDeniedError,
+    PageLoadError,
     PrivateRouteError,
     ResourceNotFoundError,
 )
-from letterboxdpy.core.scraper import parse_url
+from letterboxdpy.core.scraper import Scraper, parse_url
 from letterboxdpy.utils.utils_csv import transform_to_ranked_movies
-from letterboxdpy.utils.utils_url import get_page_url
+from letterboxdpy.utils.utils_url import get_page_url, normalize_letterboxd_url
 
 from models.logger import logger
 
 MIN_PAGE_INTERVAL = 0.25
+
+
+def _fast_scraper_fetch(cls, url: str):
+    """Fetch page HTML failing fast on private routes and bounding 403 waits."""
+    url = normalize_letterboxd_url(url)
+    max_retries = 3
+    last_exc = None
+    response = None
+
+    for attempt in range(max_retries):
+        try:
+            response = cls.instance().get(
+                url,
+                headers=cls.headers,
+                timeout=(10, 20),
+                impersonate="chrome120",
+            )
+            if response.status_code == 200:
+                return response
+            if response.status_code == 403:
+                if cls._get_error_message(response) == cls.ERR_PRIVATE_RESOURCE:
+                    return response
+                if attempt == 0:
+                    time.sleep(1.5)
+                    continue
+            return response
+        except cf_requests.errors.RequestsError as exc:
+            last_exc = exc
+            if attempt < max_retries - 1:
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            break
+
+    if last_exc:
+        raise PageLoadError(
+            url, f"Network error ({type(last_exc).__name__}): {last_exc}"
+        )
+    if response is not None:
+        return response
+    raise PageLoadError(url, "Failed to fetch page")
+
+
+def _configure_scraper() -> None:
+    """Configure global Letterboxd scraper headers and fast-fail 403 handler."""
+    Scraper.headers.pop("connection", None)
+    Scraper.headers.update(
+        {
+            "sec-fetch-dest": "document",
+            "sec-fetch-mode": "navigate",
+            "sec-fetch-site": "same-origin",
+            "sec-fetch-user": "?1",
+            "upgrade-insecure-requests": "1",
+        }
+    )
+    Scraper._fetch = classmethod(_fast_scraper_fetch)
+
+
+_configure_scraper()
 
 
 def pace_request(step_start: float, min_interval: float = MIN_PAGE_INTERVAL) -> None:
