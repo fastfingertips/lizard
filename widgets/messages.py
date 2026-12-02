@@ -105,11 +105,29 @@ def partial_lists_warning(username, fetched_count, expected_pages):
     )
 
 
-def partial_movies_warning(fetched_count, total_count):
+def partial_movies_warning(fetched_count, total_count=None):
     """Display warning when Cloudflare blocks page 2+ of movie pagination."""
+    scope = (
+        f"**{fetched_count}** of **{total_count}**"
+        if total_count and total_count > fetched_count
+        else f"**{fetched_count}**"
+    )
     st.warning(
-        f"Only the first **{fetched_count}** of **{total_count}** movies could be loaded "
+        f"Only the first {scope} movies could be loaded "
         "because Letterboxd blocked deeper pagination from the cloud server IP."
+    )
+
+
+def collection_blocked(has_modifiers: bool = False):
+    """Display warning when Cloudflare blocks a collection or filter/sort view."""
+    hint = (
+        " Try resetting Sort and Filter options to Default to load the collection."
+        if has_modifiers
+        else ""
+    )
+    st.warning(
+        "Letterboxd Cloudflare protection blocked this request from the cloud "
+        f"server IP (403 Forbidden).{hint}"
     )
 
 

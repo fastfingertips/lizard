@@ -47,6 +47,7 @@ class WatchList(Watchlist):
             self.url = self.get_url()
         self._initial_dom = None
         self._movies = None
+        self.blocked = False
 
         cached_len = getattr(target, "watchlist_length", None)
         if cached_len is not None:
@@ -55,7 +56,9 @@ class WatchList(Watchlist):
             self.count = cached_len
             self.last_page = self.get_last_page()
         else:
-            self._initial_dom = fetch_dom_with_retry(self.url)
+            fetch_state: dict[str, str] = {}
+            self._initial_dom = fetch_dom_with_retry(self.url, state=fetch_state)
+            self.blocked = fetch_state.get("abort_reason") == "blocked"
             self.count = self._extract_count_from_dom(self._initial_dom)
             self.last_page = self.get_last_page()
 
@@ -88,6 +91,7 @@ class WatchList(Watchlist):
                 total_count=total_count,
                 on_progress=on_progress,
                 max_pages=max_pages,
+                status_target=self,
             )
         return self._movies
 

@@ -18,6 +18,7 @@ class UserList(List):
         sort_by: str | None = None,
     ):
         super().__init__(username, slug, sort_by=sort_by)
+        self.blocked = False
         self.filters = ""
         if filters:
             clean_filters = filters.strip("/")
@@ -51,6 +52,7 @@ class UserList(List):
                 total_count=total_count,
                 on_progress=on_progress,
                 max_pages=max_pages,
+                status_target=self,
             )
         return self._movies
 

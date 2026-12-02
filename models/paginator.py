@@ -90,7 +90,11 @@ def pace_request(step_start: float, min_interval: float = MIN_PAGE_INTERVAL) -> 
         time.sleep(remaining)
 
 
-def fetch_dom_with_retry(url: str, retries: int = 3):
+def fetch_dom_with_retry(
+    url: str,
+    retries: int = 3,
+    state: dict[str, str] | None = None,
+):
     """Fetch and parse page DOM with canonical trailing slash and retry backoff."""
     url = url if url.endswith("/") or "?" in url else f"{url}/"
     for attempt in range(retries):
@@ -110,6 +114,10 @@ def fetch_dom_with_retry(url: str, retries: int = 3):
             PrivateRouteError,
             AccessDeniedError,
         ) as exc:
+            if state is not None:
+                state["abort_reason"] = (
+                    "blocked" if isinstance(exc, AccessDeniedError) else "unavailable"
+                )
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             logger.warning(
                 "[FETCH:ABORT] url=%s elapsed_ms=%d err=%s",
@@ -119,6 +127,8 @@ def fetch_dom_with_retry(url: str, retries: int = 3):
             )
             break
         except Exception as exc:
+            if state is not None:
+                state["abort_reason"] = "network"
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             logger.warning(
                 "[FETCH:RETRY] url=%s attempt=%d/%d elapsed_ms=%d err=%s",
@@ -147,6 +157,7 @@ def paginate_ranked_movies(
     total_count: int | None = None,
     on_progress: Callable | None = None,
     max_pages: int | None = None,
+    status_target=None,
 ) -> list:
     """
     Scrape paginated Letterboxd movie collections with progress reporting.
@@ -176,6 +187,9 @@ def paginate_ranked_movies(
         max_pages,
     )
 
+    if status_target is not None and getattr(status_target, "blocked", False):
+        return []
+
     if total_count == 0:
         logger.info(
             "[PAGINATE:DONE] base_url=%s total_collected=0 pages=0 elapsed_ms=0",
@@ -183,13 +197,14 @@ def paginate_ranked_movies(
         )
         return []
 
+    fetch_state: dict[str, str] = {}
     while True:
         step_start = time.monotonic()
         used_cached = page == 1 and initial_dom is not None
         dom = (
             initial_dom
             if used_cached
-            else fetch_dom_with_retry(get_page_url(base_url, page))
+            else fetch_dom_with_retry(get_page_url(base_url, page), state=fetch_state)
         )
         if not dom:
             break
@@ -226,6 +241,9 @@ def paginate_ranked_movies(
         page += 1
         if not used_cached:
             pace_request(step_start)
+
+    if status_target is not None:
+        status_target.blocked = fetch_state.get("abort_reason") == "blocked"
 
     total_ms = int((time.monotonic() - start_time) * 1000)
     logger.info(

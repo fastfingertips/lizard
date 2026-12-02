@@ -27,6 +27,7 @@ class UserFilms(BaseUserFilms):
         self.count = self.get_count()
         self.last_page = self.get_last_page(self.count)
         self._movies = None
+        self.blocked = False
 
     def fetch_movies(
         self,
@@ -43,6 +44,7 @@ class UserFilms(BaseUserFilms):
                 total_count=self.count,
                 on_progress=on_progress,
                 max_pages=max_pages,
+                status_target=self,
             )
         return self._movies
 

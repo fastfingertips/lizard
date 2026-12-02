@@ -53,11 +53,18 @@ def watchlist_mode(
 
     def display_movies(movies, watchlist, user_instance, username):
         """Display watchlist movies or appropriate message"""
+        is_blocked = getattr(watchlist, "blocked", False)
         if movies and len(movies) > 0:
-            # Display movies with format from session state
+            if is_blocked:
+                expected = None if watchlist.filters else watchlist.count
+                messages.partial_movies_warning(len(movies), expected)
             csv_format = st.session_state.get("csv_format", "Letterboxd")
             display.movies_dataframe(
                 movies, columns=WATCHLIST_COLUMNS, csv_format=csv_format
+            )
+        elif is_blocked:
+            messages.collection_blocked(
+                has_modifiers=bool(watchlist.filters or watchlist.sort_by)
             )
         elif watchlist.filters:
             messages.no_filtered_movies()
@@ -286,20 +293,19 @@ def _render_movie_collection(collection_instance, spinner_text):
     """Render details, progress bar, and dataframe for a movie collection."""
     display.object_details(collection_instance)
     try:
-        total = (
-            0
-            if getattr(collection_instance, "filters", None)
-            and isinstance(collection_instance, UserList)
-            else None
-        )
+        has_filters = bool(getattr(collection_instance, "filters", None))
+        has_sort = bool(getattr(collection_instance, "sort_by", None))
+        total = 0 if has_filters and isinstance(collection_instance, UserList) else None
         movies = _fetch_with_progress(collection_instance, spinner_text, total=total)
-        if (
-            isinstance(collection_instance, UserFilms)
-            and collection_instance.count
-            and 0 < len(movies) < collection_instance.count
-        ):
-            messages.partial_movies_warning(len(movies), collection_instance.count)
-        if not movies and getattr(collection_instance, "filters", None):
+        is_blocked = getattr(collection_instance, "blocked", False)
+        if movies and is_blocked:
+            expected = (
+                None if has_filters else getattr(collection_instance, "count", None)
+            )
+            messages.partial_movies_warning(len(movies), expected)
+        if not movies and is_blocked:
+            messages.collection_blocked(has_modifiers=has_filters or has_sort)
+        elif not movies and has_filters:
             messages.no_filtered_movies()
         else:
             csv_format = st.session_state.get("csv_format", "Letterboxd")
@@ -311,7 +317,7 @@ def _render_movie_collection(collection_instance, spinner_text):
     st.button("Get again.")
 
 
-def _handle_collection_access(factory_fn, spinner_text):
+def _handle_collection_access(factory_fn, spinner_text, has_modifiers: bool = False):
     """Safely initialize and render a movie collection model."""
     try:
         collection = factory_fn()
@@ -319,7 +325,10 @@ def _handle_collection_access(factory_fn, spinner_text):
         messages.list_unavailable()
         st.stop()
     except AccessDeniedError:
-        messages.access_denied()
+        if has_modifiers:
+            messages.collection_blocked(has_modifiers=True)
+        else:
+            messages.access_denied()
         st.stop()
     except Exception:
         messages.invalid_list_url()
@@ -344,6 +353,7 @@ def list_mode(processed_input):
             sort_by=active_sort,
         ),
         "Loading list data...",
+        has_modifiers=bool(active_filters or active_sort),
     )
 
 
@@ -362,6 +372,7 @@ def films_mode(processed_input):
             sort_by=active_sort,
         ),
         "Loading films data...",
+        has_modifiers=bool(active_filters or active_sort),
     )
 
 
