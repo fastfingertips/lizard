@@ -74,6 +74,11 @@ def fetch_dom_with_retry(url: str, retries: int = 3):
     return None
 
 
+def _has_next_page(dom) -> bool:
+    """Return True when Letterboxd pagination exposes an active next-page link."""
+    return bool(dom and dom.find("a", class_="next", href=True))
+
+
 def paginate_ranked_movies(
     base_url: str,
     items_per_page: int,
@@ -155,7 +160,7 @@ def paginate_ranked_movies(
         if on_progress is not None:
             on_progress(len(collected), total_count, page, items_per_page)
 
-        if len(scraped) < items_per_page or (max_pages and page >= max_pages):
+        if not _has_next_page(dom) or (max_pages and page >= max_pages):
             break
 
         page += 1
