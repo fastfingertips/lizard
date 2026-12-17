@@ -14,6 +14,13 @@ def user_not_found(username):
     st.error(f"User '[{username}](https://letterboxd.com/{username}/)' not found.")
 
 
+def _render_retry_button(key: str) -> None:
+    """Render a primary button that resets the scraper session and reruns."""
+    if st.button("Retry Request", key=key, type="primary"):
+        Scraper.set_instance(cf_requests.Session())
+        st.rerun()
+
+
 def access_denied(username=None):
     """Display Cloudflare / IP block message"""
     target = (
@@ -23,6 +30,7 @@ def access_denied(username=None):
         f"Letterboxd Cloudflare protection blocked the cloud server IP{target} (403 Forbidden). "
         "Direct list or watchlist URLs may still be accessible."
     )
+    _render_retry_button("retry_access_denied")
 
 
 def network_error(details=None):
@@ -131,9 +139,7 @@ def collection_blocked(has_modifiers: bool = False):
         "Letterboxd Cloudflare protection blocked this request from the cloud "
         f"server IP (403 Forbidden).{hint}"
     )
-    if st.button("Retry Request", key="retry_blocked", type="primary"):
-        Scraper.set_instance(cf_requests.Session())
-        st.rerun()
+    _render_retry_button("retry_blocked")
 
 
 def no_filtered_movies():
