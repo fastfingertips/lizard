@@ -45,6 +45,7 @@ def _fast_scraper_fetch(cls, url: str):
                 if cls._get_error_message(response) == cls.ERR_PRIVATE_RESOURCE:
                     return response
                 if attempt == 0:
+                    cls.set_instance(cf_requests.Session())
                     time.sleep(1.5)
                     continue
             return response

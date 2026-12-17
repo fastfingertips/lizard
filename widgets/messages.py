@@ -5,6 +5,8 @@ These widgets display status messages, warnings, and errors.
 """
 
 import streamlit as st
+from curl_cffi import requests as cf_requests
+from letterboxdpy.core.scraper import Scraper
 
 
 def user_not_found(username):
@@ -129,6 +131,9 @@ def collection_blocked(has_modifiers: bool = False):
         "Letterboxd Cloudflare protection blocked this request from the cloud "
         f"server IP (403 Forbidden).{hint}"
     )
+    if st.button("Retry Request", key="retry_blocked", type="primary"):
+        Scraper.set_instance(cf_requests.Session())
+        st.rerun()
 
 
 def no_filtered_movies():
