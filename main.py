@@ -296,6 +296,7 @@ def username_mode(username):
 def _render_movie_collection(collection_instance, spinner_text):
     """Render details, progress bar, and dataframe for a movie collection."""
     display.object_details(collection_instance)
+    show_get_again = True
     try:
         has_filters = bool(getattr(collection_instance, "filters", None))
         has_sort = bool(getattr(collection_instance, "sort_by", None))
@@ -309,6 +310,7 @@ def _render_movie_collection(collection_instance, spinner_text):
             messages.partial_movies_warning(len(movies), expected)
         if not movies and is_blocked:
             messages.collection_blocked(has_modifiers=has_filters or has_sort)
+            show_get_again = False
         elif not movies and has_filters:
             messages.no_filtered_movies()
         else:
@@ -318,7 +320,8 @@ def _render_movie_collection(collection_instance, spinner_text):
             )
     except Exception as e:
         messages.error(str(e))
-    st.button("Get again.")
+    if show_get_again:
+        st.button("Get again.")
 
 
 def _handle_collection_access(factory_fn, spinner_text, has_modifiers: bool = False):
